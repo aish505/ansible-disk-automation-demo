@@ -1,0 +1,51 @@
+
+---
+- name: High Disk Utilization Monitoring
+  hosts: demo
+  gather_facts: false
+
+  vars:
+    disk_path: "/"
+    disk_threshold: 85
+
+  tasks:
+
+    - name: Start disk monitoring
+      ansible.builtin.debug:
+        msg: "Starting disk utilization monitoring."
+
+    - name: Check disk utilization
+      ansible.builtin.command:
+        cmd: "df --output=pcent {{ disk_path }}"
+      register: disk_output
+      changed_when: false
+
+    - name: Extract disk utilization percentage
+      ansible.builtin.set_fact:
+        disk_usage: "{{ disk_output.stdout_lines[1] | trim | regex_replace('%', '') | int }}"
+
+    - name: Display disk utilization
+      ansible.builtin.debug:
+        msg: "Current disk utilization is {{ disk_usage }}%"
+
+    - name: Generate high utilization alert
+      ansible.builtin.debug:
+        msg: "ALERT: Disk utilization exceeded the configured threshold!"
+      when: disk_usage >= (disk_threshold | int)
+
+    - name: Display normal disk status
+      ansible.builtin.debug:
+        msg: "Disk utilization is within the configured threshold."
+      when: disk_usage < (disk_threshold | int)
+
+    - name: Verify that disk usage is below threshold
+      ansible.builtin.assert:
+        that:
+          - disk_usage < (disk_threshold | int)
+        success_msg: "Disk utilization is within the configured limit."
+        fail_msg: "HIGH DISK UTILIZATION DETECTED. Further action is required."
+      ignore_errors: true
+
+    - name: Complete disk monitoring
+      ansible.builtin.debug:
+        msg: "Disk monitoring execution completed."
